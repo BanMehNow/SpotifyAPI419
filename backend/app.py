@@ -19,28 +19,26 @@ app.add_middleware(
 )
 
 
-client_id = os.getenv("SPOTIFY_CLIENT_ID")
-redirect_uri = os.getenv("SPOTIFY_REDIRECT_URI")
+spotifyClientId = os.getenv("SPOTIFY_CLIENT_ID")
+spotifyRedirectUri = os.getenv("SPOTIFY_REDIRECT_URI")
 
 
 @app.get("/")
-def home():
+def checkBackendStatus():
     return {"message": "Backend is running"}
 
 
 @app.get("/login")
-def login():
-    spotify_url = "https://accounts.spotify.com/authorize"
+def redirectToSpotifyLogin():
+    spotifyAuthorisationUrl = "https://accounts.spotify.com/authorize"
 
-    print("Redirect URI:", redirect_uri)
-
-    params = {
-        "client_id": client_id,
+    spotifyLoginParams = {
+        "client_id": spotifyClientId,
         "response_type": "code",
-        "redirect_uri": redirect_uri,
+        "redirect_uri": spotifyRedirectUri,
         "scope": "user-top-read",
     }
 
-    login_url = spotify_url + "?" + urlencode(params)
+    spotifyLoginUrl = spotifyAuthorisationUrl + "?" + urlencode(spotifyLoginParams)
 
-    return RedirectResponse(login_url)
+    return RedirectResponse(spotifyLoginUrl)
