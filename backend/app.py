@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from urllib.parse import urlencode
+from models import ArtistTags
 
 
 load_dotenv()
@@ -42,7 +43,7 @@ def redirectToSpotifyLogin():
 
     return RedirectResponse(spotifyLoginUrl)
 
-@app.get("/lastfm/artist-tags")
+@app.get("/lastfm/artist-tags", response_model=ArtistTags)
 def get_lastfm_artist_tags(artist: str):
     response = requests.get(
         "https://ws.audioscrobbler.com/2.0/",
