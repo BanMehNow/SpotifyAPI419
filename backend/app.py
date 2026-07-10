@@ -1,16 +1,18 @@
 import os
 import requests
+import json
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from urllib.parse import urlencode
-from models import ArtistTags
-
-
-load_dotenv()
+from models import ArtistTags, CleanTrack
+from database import create_database, insert_clean_tracks, get_clean_tracks
+from pathlib import Path
 
 app = FastAPI()
+create_database()
+load_dotenv()
 
 app.add_middleware(
     CORSMiddleware,
@@ -72,6 +74,21 @@ def get_lastfm_artist_tags(artist: str):
         "tags": tags
     }
 
+@app.post("/tracks/store")
+def store_tracks(tracks: list[CleanTrack]):
+    insert_clean_tracks(tracks)
+
+    return {
+        "message": "Tracks stored",
+        "count": len(tracks)
+    }
+
+
+@app.get("/tracks/stored", response_model=list[CleanTrack])
+def get_stored_tracks():
+    tracks = get_clean_tracks()
+
+    return tracks
 
 @app.get("/callback")
 def spotifyCallback(code: str):
