@@ -21,6 +21,7 @@ app.add_middleware(
 spotifyClientId = os.getenv("SPOTIFY_CLIENT_ID")
 spotifyRedirectUri = os.getenv("SPOTIFY_REDIRECT_URI")
 frontendUri = os.getenv("FRONTEND_URI", "http://localhost:5173")
+lfmApi = os.getenv("LASTFM_API_KEY")
 
 @app.get("/")
 def checkBackendStatus():
@@ -40,6 +41,35 @@ def redirectToSpotifyLogin():
     spotifyLoginUrl = spotifyAuthorisationUrl + "?" + urlencode(spotifyLoginParams)
 
     return RedirectResponse(spotifyLoginUrl)
+
+@app.get("/lastfm/artist-tags")
+def get_lastfm_artist_tags(artist: str):
+    response = requests.get(
+        "https://ws.audioscrobbler.com/2.0/",
+        params={
+            "method": "artist.gettoptags",
+            "artist": artist,
+            "api_key": lfmApi,
+            "format": "json"
+        }
+    )
+
+    data = response.json()
+
+    tags = []
+
+    if "toptags" in data:
+        if "tag" in data["toptags"]:
+            for i in range(len(data["toptags"]["tag"])):
+                tag = data["toptags"]["tag"][i]
+
+                if i < 5:
+                    tags.append(tag["name"])
+
+    return {
+        "artist": artist,
+        "tags": tags
+    }
 
 
 @app.get("/callback")
