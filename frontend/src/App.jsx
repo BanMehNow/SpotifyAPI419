@@ -4,6 +4,7 @@ import "./App.css";
 function App() {
   const [accessToken, setAccessToken] = useState("");
   const [artistText, setArtistText] = useState("");
+  const [trackYearText, setTrackYearText] = useState("");
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -36,6 +37,30 @@ function App() {
     setArtistText(artistNames);
   }
 
+  async function getTopTracksWithYears() {
+    setTrackYearText("Loading...");
+
+    const response = await fetch("https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=short_term", {
+      headers: {
+        Authorization: "Bearer " + accessToken,
+      },
+    });
+
+    const data = await response.json();
+
+    let trackText = "";
+
+    for (let i = 0; i < data.items.length; i++) {
+      let trackName = data.items[i].name;
+      let albumDate = data.items[i].album.release_date;
+      let year = albumDate.substring(0, 4);
+
+      trackText = trackText + trackName + " - " + year + "\n";
+    }
+
+    setTrackYearText(trackText);
+  }
+
   let pageContent;
 
   if (accessToken === "") {
@@ -54,6 +79,12 @@ function App() {
         </button>
 
         <pre>{artistText}</pre>
+
+        <button onClick={getTopTracksWithYears}>
+          Get Top Tracks With Years
+        </button>
+
+        <pre>{trackYearText}</pre>
       </div>
     );
   }
