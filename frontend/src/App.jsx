@@ -6,6 +6,7 @@ function App() {
   const [artistText, setArtistText] = useState("");
   const [trackYearText, setTrackYearText] = useState("");
   const [storedTrackText, setStoredTrackText] = useState("");
+  const [genreCountText, setGenreCountText] = useState("");
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -45,6 +46,20 @@ function App() {
     }
 
     setStoredTrackText(outputText);
+  }
+
+  async function getGenreCounts() {
+    const response = await fetch("http://127.0.0.1:8000/charts/genre-counts");
+
+    const data = await response.json();
+
+    let outputText = "";
+
+    for (let i = 0; i < data.length; i++) {
+      outputText = outputText + data[i].genre + ": " + data[i].count + "\n";
+    }
+
+    setGenreCountText(outputText);
   }
 
   async function getShortTermArtists() {
@@ -183,9 +198,11 @@ function App() {
 
         <button onClick={getStoredTracks}>Show Stored Tracks</button>
 
-        <h2>Stored Tracks</h2>
-
         <pre>{storedTrackText}</pre>
+
+        <button onClick={getGenreCounts}>Show Genre Counts</button>
+
+        <pre>{genreCountText}</pre>
       </div>
     );
   }
