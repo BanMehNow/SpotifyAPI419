@@ -5,58 +5,94 @@ function App() {
   const [accessToken, setAccessToken] = useState("");
   const [artistText, setArtistText] = useState("");
   const [trackYearText, setTrackYearText] = useState("");
+  const [storedTrackText, setStoredTrackText] = useState("");
 
   useEffect(() => {
     const urlHash = window.location.hash;
 
-if (urlHash.startsWith("#access_token=")) {
-  let tokenPart = urlHash.split("&")[0];
-  let token = tokenPart.replace("#access_token=", "");
-  setAccessToken(token);
-}
+    if (urlHash.startsWith("#access_token=")) {
+      let tokenPart = urlHash.split("&")[0];
+      let token = tokenPart.replace("#access_token=", "");
+      setAccessToken(token);
+    }
   }, []);
 
   function loginWithSpotify() {
     window.location.href = "http://127.0.0.1:8000/login";
   }
 
+  async function getStoredTracks() {
+    const response = await fetch("http://127.0.0.1:8000/tracks/stored");
+
+    const data = await response.json();
+
+    let outputText = "";
+
+    for (let i = 0; i < data.length; i++) {
+      outputText = outputText + data[i].track_name + " - ";
+      outputText = outputText + data[i].artist_name + " - ";
+      outputText = outputText + data[i].release_year + " - ";
+
+      for (let j = 0; j < data[i].tags.length; j++) {
+        outputText = outputText + data[i].tags[j];
+
+        if (j < data[i].tags.length - 1) {
+          outputText = outputText + ", ";
+        }
+      }
+
+      outputText = outputText + "\n";
+    }
+
+    setStoredTrackText(outputText);
+  }
+
   async function getShortTermArtists() {
-  setArtistText("Loading artists...");
+    setArtistText("Loading artists...");
 
-  const response = await fetch("https://api.spotify.com/v1/me/top/artists?limit=50&time_range=short_term", {
-    headers: {
-      Authorization: "Bearer " + accessToken,
-    },
-  });
+    const response = await fetch(
+      "https://api.spotify.com/v1/me/top/artists?limit=50&time_range=short_term",
+      {
+        headers: {
+          Authorization: "Bearer " + accessToken,
+        },
+      },
+    );
 
-  const data = await response.json();
+    const data = await response.json();
 
-  if (data.items === undefined) {
-    setArtistText("Could not get artists.\n\n" + JSON.stringify(data, null, 2));
-    return;
+    if (data.items === undefined) {
+      setArtistText(
+        "Could not get artists.\n\n" + JSON.stringify(data, null, 2),
+      );
+      return;
+    }
+
+    let artistNames = "";
+
+    for (let i = 0; i < data.items.length; i++) {
+      artistNames = artistNames + data.items[i].name + "\n";
+    }
+
+    setArtistText(artistNames);
   }
-
-  let artistNames = "";
-
-  for (let i = 0; i < data.items.length; i++) {
-    artistNames = artistNames + data.items[i].name + "\n";
-  }
-
-  setArtistText(artistNames);
-}
 
   async function getTopTracksWithYears() {
     setTrackYearText("Loading...");
 
-    const response = await fetch("https://api.spotify.com/v1/me/top/tracks?limit=10&time_range=short_term", {
-      headers: {
-        Authorization: "Bearer " + accessToken,
+    const response = await fetch(
+      "https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=short_term",
+      {
+        headers: {
+          Authorization: "Bearer " + accessToken,
+        },
       },
-    });
+    );
 
     const data = await response.json();
 
     let trackText = "";
+    let cleanTracks = [];
 
     for (let i = 0; i < data.items.length; i++) {
       let trackName = data.items[i].name;
@@ -64,29 +100,63 @@ if (urlHash.startsWith("#access_token=")) {
       let albumDate = data.items[i].album.release_date;
       let year = albumDate.substring(0, 4);
 
-      const tagResponse = await fetch("http://127.0.0.1:8000/lastfm/artist-tags?artist=" + encodeURIComponent(artistName));
+      const tagResponse = await fetch(
+        "http://127.0.0.1:8000/lastfm/artist-tags?artist=" +
+          encodeURIComponent(artistName),
+      );
 
       const tagData = await tagResponse.json();
 
+      let tags = [];
+
+      if (tagData.tags !== undefined) {
+        tags = tagData.tags;
+      }
+
       let genreText = "";
 
-      if (tagData.tags === undefined) {
-        genreText = "Unknown genre";
-      } else if (tagData.tags.length === 0) {
+      if (tags.length === 0) {
         genreText = "Unknown genre";
       } else {
-        for (let j = 0; j < tagData.tags.length; j++) {
-          genreText = genreText + tagData.tags[j];
+        for (let j = 0; j < tags.length; j++) {
+          genreText = genreText + tags[j];
 
-          if (j < tagData.tags.length - 1) {
+          if (j < tags.length - 1) {
             genreText = genreText + ", ";
           }
         }
       }
 
-      trackText = trackText + trackName + " - " + artistName + " - " + year + " - " + genreText + "\n";
+      let cleanTrack = {
+        track_name: trackName,
+        artist_name: artistName,
+        release_year: Number(year),
+        tags: tags,
+      };
+
+      cleanTracks.push(cleanTrack);
+
+      trackText =
+        trackText +
+        trackName +
+        " - " +
+        artistName +
+        " - " +
+        year +
+        " - " +
+        genreText +
+        "\n";
+
+      await fetch("http://127.0.0.1:8000/tracks/store", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(cleanTracks),
+      });
 
       setTrackYearText(trackText);
+      getStoredTracks();
     }
   }
 
@@ -94,18 +164,14 @@ if (urlHash.startsWith("#access_token=")) {
 
   if (accessToken === "") {
     pageContent = (
-      <button onClick={loginWithSpotify}>
-        Login with Spotify
-      </button>
+      <button onClick={loginWithSpotify}>Login with Spotify</button>
     );
   } else {
     pageContent = (
       <div>
         <p>Spotify login successful.</p>
 
-        <button onClick={getShortTermArtists}>
-          Get Short Term Artists
-        </button>
+        <button onClick={getShortTermArtists}>Get Short Term Artists</button>
 
         <pre>{artistText}</pre>
 
@@ -114,6 +180,12 @@ if (urlHash.startsWith("#access_token=")) {
         </button>
 
         <pre>{trackYearText}</pre>
+
+        <button onClick={getStoredTracks}>Show Stored Tracks</button>
+
+        <h2>Stored Tracks</h2>
+
+        <pre>{storedTrackText}</pre>
       </div>
     );
   }
