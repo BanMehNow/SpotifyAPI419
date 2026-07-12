@@ -104,3 +104,29 @@ def get_clean_tracks():
     connection.close()
 
     return clean_tracks
+
+
+def get_genre_counts():
+    connection = sqlite3.connect(DB_NAME)
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT tag, COUNT(*)
+        FROM track_tags
+        GROUP BY tag
+        ORDER BY COUNT(*) DESC
+    """)
+
+    rows = cursor.fetchall()
+
+    genre_counts = []
+
+    for i in range(len(rows)):
+        genre_counts.append({
+            "genre": rows[i][0],
+            "count": rows[i][1]
+        })
+
+    connection.close()
+
+    return genre_counts

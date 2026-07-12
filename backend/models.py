@@ -17,3 +17,8 @@ class GenreYearCount(BaseModel):
     year: int
     genre: str
     count: int
+
+
+class GenreCount(BaseModel):
+    genre: str
+    count: int

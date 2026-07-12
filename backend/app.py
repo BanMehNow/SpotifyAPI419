@@ -6,8 +6,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from urllib.parse import urlencode
-from models import ArtistTags, CleanTrack
-from database import create_database, insert_clean_tracks, get_clean_tracks
+from models import ArtistTags, CleanTrack, GenreCount
+from database import create_database, insert_clean_tracks, get_clean_tracks, get_genre_counts
 from pathlib import Path
 
 app = FastAPI()
@@ -83,12 +83,18 @@ def store_tracks(tracks: list[CleanTrack]):
         "count": len(tracks)
     }
 
+@app.get("/charts/genre-counts", response_model=list[GenreCount])
+def get_genre_count_chart_data():
+    genre_counts = get_genre_counts()
+
+    return genre_counts
 
 @app.get("/tracks/stored", response_model=list[CleanTrack])
 def get_stored_tracks():
     tracks = get_clean_tracks()
 
     return tracks
+    
 
 @app.get("/callback")
 def spotifyCallback(code: str):
