@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from urllib.parse import urlencode
-from models import ArtistTags, CleanTrack, GenreCount
+from models import ArtistTags, CleanTrack, GenreCount, ImportTracksRequest
 from database import create_database, insert_clean_tracks, get_clean_tracks, get_genre_counts
 from pathlib import Path
 
@@ -94,7 +94,77 @@ def get_stored_tracks():
     tracks = get_clean_tracks()
 
     return tracks
-    
+
+@app.post("/tracks/import")
+def import_tracks(request: ImportTracksRequest):
+    spotify_url = (
+        "https://api.spotify.com/v1/me/top/tracks"
+        + "?limit="
+        + str(request.limit)
+        + "&time_range="
+        + request.time_range
+    )
+
+    spotify_headers = {
+        "Authorization": "Bearer " + request.access_token
+    }
+
+    spotify_response = requests.get(spotify_url, headers=spotify_headers)
+    spotify_data = spotify_response.json()
+
+    clean_tracks = []
+
+    for i in range(len(spotify_data["items"])):
+        item = spotify_data["items"][i]
+
+        track_name = item["name"]
+        artist_name = item["artists"][0]["name"]
+        release_date = item["album"]["release_date"]
+        release_year = int(release_date[0:4])
+
+        lastfm_url = "https://ws.audioscrobbler.com/2.0/"
+
+        lastfm_params = {
+            "method": "artist.gettoptags",
+            "artist": artist_name,
+            "api_key": os.getenv("LASTFM_API_KEY"),
+            "format": "json"
+        }
+
+        lastfm_response = requests.get(lastfm_url, params=lastfm_params)
+        lastfm_data = lastfm_response.json()
+
+        tags = []
+
+        if "toptags" in lastfm_data:
+            if "tag" in lastfm_data["toptags"]:
+                tag_list = lastfm_data["toptags"]["tag"]
+
+                for j in range(len(tag_list)):
+                    if j < 5:
+                        tags.append(tag_list[j]["name"])
+
+        clean_track = CleanTrack(
+            track_name=track_name,
+            artist_name=artist_name,
+            release_year=release_year,
+            tags=tags
+        )
+
+        clean_tracks.append(clean_track)
+
+    insert_clean_tracks(clean_tracks)
+
+    return {
+        "message": "Tracks imported",
+        "count": len(clean_tracks),
+        "tracks": clean_tracks
+    }
+
+@app.get("/tracks", response_model=list[CleanTrack])
+def get_tracks():
+    tracks = get_clean_tracks()
+    return tracks
 
 @app.get("/callback")
 def spotifyCallback(code: str):

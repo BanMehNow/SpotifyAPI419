@@ -22,3 +22,8 @@ class GenreYearCount(BaseModel):
 class GenreCount(BaseModel):
     genre: str
     count: int
+
+class ImportTracksRequest(BaseModel):
+    access_token: str
+    limit: int
+    time_range: str

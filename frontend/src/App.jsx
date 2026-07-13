@@ -1,4 +1,13 @@
 import { useEffect, useState } from "react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
 import "./App.css";
 
 function App() {
@@ -7,6 +16,7 @@ function App() {
   const [trackYearText, setTrackYearText] = useState("");
   const [storedTrackText, setStoredTrackText] = useState("");
   const [genreCountText, setGenreCountText] = useState("");
+  const [genreChartData, setGenreChartData] = useState([]);
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -54,12 +64,19 @@ function App() {
     const data = await response.json();
 
     let outputText = "";
+    let chartData = [];
 
     for (let i = 0; i < data.length; i++) {
       outputText = outputText + data[i].genre + ": " + data[i].count + "\n";
+
+      chartData.push({
+        genre: data[i].genre,
+        count: data[i].count,
+      });
     }
 
     setGenreCountText(outputText);
+    setGenreChartData(chartData);
   }
 
   async function getShortTermArtists() {
@@ -202,7 +219,20 @@ function App() {
 
         <button onClick={getGenreCounts}>Show Genre Counts</button>
 
-        <pre>{genreCountText}</pre>
+        {genreChartData.length > 0 && (
+          <div>
+            <h2>Genre Count Chart</h2>
+
+            <BarChart width={800} height={400} data={genreChartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="genre" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="count" fill="#8884d8" />
+            </BarChart>
+          </div>
+        )}
       </div>
     );
   }
