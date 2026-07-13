@@ -1,17 +1,17 @@
 import os
 import requests
-import json
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from urllib.parse import urlencode
-from models import ArtistTags, CleanTrack, GenreCount, ImportTracksRequest
-from database import create_database, insert_clean_tracks, get_clean_tracks, get_genre_counts
-from pathlib import Path
+from models import  CleanTrack,  ImportTracksRequest
+from database import create_database, insert_clean_tracks, get_clean_tracks
 
 app = FastAPI()
+
 create_database()
+
 load_dotenv()
 
 app.add_middleware(
@@ -45,55 +45,27 @@ def redirectToSpotifyLogin():
 
     return RedirectResponse(spotifyLoginUrl)
 
-@app.get("/lastfm/artist-tags", response_model=ArtistTags)
-def get_lastfm_artist_tags(artist: str):
-    response = requests.get(
-        "https://ws.audioscrobbler.com/2.0/",
-        params={
-            "method": "artist.gettoptags",
-            "artist": artist,
-            "api_key": lfmApi,
-            "format": "json"
-        }
+@app.get("/callback")
+def spotifyCallback(code: str):
+    tokenResponse = requests.post(
+        "https://accounts.spotify.com/api/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": spotifyRedirectUri,
+            "client_id": spotifyClientId,
+            "client_secret": os.getenv("SPOTIFY_CLIENT_SECRET"),
+        },
     )
+    if not tokenResponse.ok:
+        raise HTTPException(status_code=400, detail="Spotify token exchange failed")
 
-    data = response.json()
+    accessToken = tokenResponse.json()["access_token"]
 
-    tags = []
+    callbackParams = {"access_token": accessToken}
+    frontendRedirectUrl = frontendUri + "/#" + urlencode(callbackParams)
 
-    if "toptags" in data:
-        if "tag" in data["toptags"]:
-            for i in range(len(data["toptags"]["tag"])):
-                tag = data["toptags"]["tag"][i]
-
-                if i < 5:
-                    tags.append(tag["name"])
-
-    return {
-        "artist": artist,
-        "tags": tags
-    }
-
-@app.post("/tracks/store")
-def store_tracks(tracks: list[CleanTrack]):
-    insert_clean_tracks(tracks)
-
-    return {
-        "message": "Tracks stored",
-        "count": len(tracks)
-    }
-
-@app.get("/charts/genre-counts", response_model=list[GenreCount])
-def get_genre_count_chart_data():
-    genre_counts = get_genre_counts()
-
-    return genre_counts
-
-@app.get("/tracks/stored", response_model=list[CleanTrack])
-def get_stored_tracks():
-    tracks = get_clean_tracks()
-
-    return tracks
+    return RedirectResponse(frontendRedirectUrl)
 
 @app.post("/tracks/import")
 def import_tracks(request: ImportTracksRequest):
@@ -166,24 +138,52 @@ def get_tracks():
     tracks = get_clean_tracks()
     return tracks
 
-@app.get("/callback")
-def spotifyCallback(code: str):
-    tokenResponse = requests.post(
-        "https://accounts.spotify.com/api/token",
-        data={
-            "grant_type": "authorization_code",
-            "code": code,
-            "redirect_uri": spotifyRedirectUri,
-            "client_id": spotifyClientId,
-            "client_secret": os.getenv("SPOTIFY_CLIENT_SECRET"),
-        },
-    )
-    if not tokenResponse.ok:
-        raise HTTPException(status_code=400, detail="Spotify token exchange failed")
+# @app.get("/lastfm/artist-tags", response_model=ArtistTags)
+# def get_lastfm_artist_tags(artist: str):
+#     response = requests.get(
+#         "https://ws.audioscrobbler.com/2.0/",
+#         params={
+#             "method": "artist.gettoptags",
+#             "artist": artist,
+#             "api_key": lfmApi,
+#             "format": "json"
+#         }
+#     )
 
-    accessToken = tokenResponse.json()["access_token"]
+#     data = response.json()
 
-    callbackParams = {"access_token": accessToken}
-    frontendRedirectUrl = frontendUri + "/#" + urlencode(callbackParams)
+#     tags = []
 
-    return RedirectResponse(frontendRedirectUrl)
+#     if "toptags" in data:
+#         if "tag" in data["toptags"]:
+#             for i in range(len(data["toptags"]["tag"])):
+#                 tag = data["toptags"]["tag"][i]
+
+#                 if i < 5:
+#                     tags.append(tag["name"])
+
+#     return {
+#         "artist": artist,
+#         "tags": tags
+#     }
+
+# @app.post("/tracks/store")
+# def store_tracks(tracks: list[CleanTrack]):
+#     insert_clean_tracks(tracks)
+
+#     return {
+#         "message": "Tracks stored",
+#         "count": len(tracks)
+#     }
+
+# @app.get("/charts/genre-counts", response_model=list[GenreCount])
+# def get_genre_count_chart_data():
+#     genre_counts = get_genre_counts()
+
+#     return genre_counts
+
+# @app.get("/tracks/stored", response_model=list[CleanTrack])
+# def get_stored_tracks():
+#     tracks = get_clean_tracks()
+
+#     return tracks
