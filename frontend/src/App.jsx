@@ -7,16 +7,17 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
 import "./App.css";
 
 function App() {
   const [accessToken, setAccessToken] = useState("");
-  const [artistText, setArtistText] = useState("");
-  const [trackYearText, setTrackYearText] = useState("");
   const [storedTrackText, setStoredTrackText] = useState("");
-  const [genreCountText, setGenreCountText] = useState("");
-  const [genreChartData, setGenreChartData] = useState([]);
+  const [importText, setImportText] = useState("");
+  const [yearPieData, setYearPieData] = useState([]);
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -32,8 +33,35 @@ function App() {
     window.location.href = "http://127.0.0.1:8000/login";
   }
 
+  async function importTracks() {
+    setImportText("Importing tracks...");
+
+    const response = await fetch("http://127.0.0.1:8000/tracks/import", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        access_token: accessToken,
+        limit: 50,
+        time_range: "short_term",
+      }),
+    });
+
+    const data = await response.json();
+
+    if (data.count === undefined) {
+      setImportText("Import failed.\n\n" + JSON.stringify(data, null, 2));
+      return;
+    }
+
+    setImportText("Imported " + data.count + " tracks into the database.");
+
+    getStoredTracks();
+  }
+
   async function getStoredTracks() {
-    const response = await fetch("http://127.0.0.1:8000/tracks/stored");
+    const response = await fetch("http://127.0.0.1:8000/tracks");
 
     const data = await response.json();
 
@@ -58,138 +86,33 @@ function App() {
     setStoredTrackText(outputText);
   }
 
-  async function getGenreCounts() {
-    const response = await fetch("http://127.0.0.1:8000/charts/genre-counts");
+  async function getYearPieChart() {
+    const response = await fetch("http://127.0.0.1:8000/tracks");
 
-    const data = await response.json();
+    const tracks = await response.json();
 
-    let outputText = "";
+    let yearCounts = {};
+
+    for (let i = 0; i < tracks.length; i++) {
+      let year = tracks[i].release_year;
+
+      if (yearCounts[year] === undefined) {
+        yearCounts[year] = 1;
+      } else {
+        yearCounts[year] = yearCounts[year] + 1;
+      }
+    }
+
     let chartData = [];
 
-    for (let i = 0; i < data.length; i++) {
-      outputText = outputText + data[i].genre + ": " + data[i].count + "\n";
-
+    for (let year in yearCounts) {
       chartData.push({
-        genre: data[i].genre,
-        count: data[i].count,
+        year: year,
+        count: yearCounts[year],
       });
     }
 
-    setGenreCountText(outputText);
-    setGenreChartData(chartData);
-  }
-
-  async function getShortTermArtists() {
-    setArtistText("Loading artists...");
-
-    const response = await fetch(
-      "https://api.spotify.com/v1/me/top/artists?limit=50&time_range=short_term",
-      {
-        headers: {
-          Authorization: "Bearer " + accessToken,
-        },
-      },
-    );
-
-    const data = await response.json();
-
-    if (data.items === undefined) {
-      setArtistText(
-        "Could not get artists.\n\n" + JSON.stringify(data, null, 2),
-      );
-      return;
-    }
-
-    let artistNames = "";
-
-    for (let i = 0; i < data.items.length; i++) {
-      artistNames = artistNames + data.items[i].name + "\n";
-    }
-
-    setArtistText(artistNames);
-  }
-
-  async function getTopTracksWithYears() {
-    setTrackYearText("Loading...");
-
-    const response = await fetch(
-      "https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=short_term",
-      {
-        headers: {
-          Authorization: "Bearer " + accessToken,
-        },
-      },
-    );
-
-    const data = await response.json();
-
-    let trackText = "";
-    let cleanTracks = [];
-
-    for (let i = 0; i < data.items.length; i++) {
-      let trackName = data.items[i].name;
-      let artistName = data.items[i].artists[0].name;
-      let albumDate = data.items[i].album.release_date;
-      let year = albumDate.substring(0, 4);
-
-      const tagResponse = await fetch(
-        "http://127.0.0.1:8000/lastfm/artist-tags?artist=" +
-          encodeURIComponent(artistName),
-      );
-
-      const tagData = await tagResponse.json();
-
-      let tags = [];
-
-      if (tagData.tags !== undefined) {
-        tags = tagData.tags;
-      }
-
-      let genreText = "";
-
-      if (tags.length === 0) {
-        genreText = "Unknown genre";
-      } else {
-        for (let j = 0; j < tags.length; j++) {
-          genreText = genreText + tags[j];
-
-          if (j < tags.length - 1) {
-            genreText = genreText + ", ";
-          }
-        }
-      }
-
-      let cleanTrack = {
-        track_name: trackName,
-        artist_name: artistName,
-        release_year: Number(year),
-        tags: tags,
-      };
-
-      cleanTracks.push(cleanTrack);
-
-      trackText =
-        trackText +
-        trackName +
-        " - " +
-        artistName +
-        " - " +
-        year +
-        " - " +
-        genreText +
-        "\n";
-
-      await fetch("http://127.0.0.1:8000/tracks/store", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(cleanTracks),
-      });
-
-      setTrackYearText(trackText);
-      getStoredTracks();
-    }
+    setYearPieData(chartData);
   }
 
   let pageContent;
@@ -203,36 +126,36 @@ function App() {
       <div>
         <p>Spotify login successful.</p>
 
-        <button onClick={getShortTermArtists}>Get Short Term Artists</button>
-
-        <pre>{artistText}</pre>
-
-        <button onClick={getTopTracksWithYears}>
-          Get Top Tracks With Years + Genres
-        </button>
-
-        <pre>{trackYearText}</pre>
-
+        <button onClick={importTracks}>Import Tracks Into Database</button>
+        <pre>{importText}</pre>
         <button onClick={getStoredTracks}>Show Stored Tracks</button>
-
         <pre>{storedTrackText}</pre>
 
-        <button onClick={getGenreCounts}>Show Genre Counts</button>
+        <div>
+          <button onClick={getYearPieChart}>Show Release Year Pie Chart</button>
 
-        {genreChartData.length > 0 && (
-          <div>
-            <h2>Genre Count Chart</h2>
+          {yearPieData.length > 0 && (
+            <div>
+              <h2>Songs by Release Year</h2>
 
-            <BarChart width={800} height={400} data={genreChartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="genre" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="count" fill="#8884d8" />
-            </BarChart>
-          </div>
-        )}
+              <PieChart width={700} height={560}>
+                <Pie
+                  data={yearPieData}
+                  dataKey="count"
+                  nameKey="year"
+                  cx="50%"
+                  cy="55%"
+                  outerRadius={150}
+                  label
+                />
+
+                <Tooltip />
+
+                <Legend verticalAlign="bottom" height={100} />
+              </PieChart>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -247,3 +170,174 @@ function App() {
 }
 
 export default App;
+
+// Old code that is no longer needed:
+
+{
+  /* <h2>Genre Count Chart</h2>
+
+          <BarChart width={800} height={400} data={genreChartData}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="genre" />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="count" fill="#8884d8" />
+          </BarChart> */
+}
+
+{
+  /* <button onClick={getGenreCounts}>Show Genre Counts</button> */
+}
+{
+  /* {genreChartData.length > 0 && ( */
+}
+{
+  /* <button onClick={getShortTermArtists}>Get Short Term Artists</button>
+
+        <pre>{artistText}</pre>
+
+        <button onClick={getTopTracksWithYears}>
+          Get Top Tracks With Years + Genres
+        </button> */
+}
+{
+  /* <pre>{trackYearText}</pre> */
+}
+// async function getGenreCounts() {
+//   const response = await fetch("http://127.0.0.1:8000/charts/genre-counts");
+
+//   const data = await response.json();
+
+//   let outputText = "";
+//   let chartData = [];
+
+//   for (let i = 0; i < data.length; i++) {
+//     outputText = outputText + data[i].genre + ": " + data[i].count + "\n";
+
+//     chartData.push({
+//       genre: data[i].genre,
+//       count: data[i].count,
+//     });
+//   }
+
+//   setGenreCountText(outputText);
+//   setGenreChartData(chartData);
+// }
+
+// async function getShortTermArtists() {
+//   setArtistText("Loading artists...");
+
+//   const response = await fetch(
+//     "https://api.spotify.com/v1/me/top/artists?limit=50&time_range=short_term",
+//     {
+//       headers: {
+//         Authorization: "Bearer " + accessToken,
+//       },
+//     },
+//   );
+
+//   const data = await response.json();
+
+//   if (data.items === undefined) {
+//     setArtistText(
+//       "Could not get artists.\n\n" + JSON.stringify(data, null, 2),
+//     );
+//     return;
+//   }
+
+//   let artistNames = "";
+
+//   for (let i = 0; i < data.items.length; i++) {
+//     artistNames = artistNames + data.items[i].name + "\n";
+//   }
+
+//   setArtistText(artistNames);
+// }
+
+// async function getTopTracksWithYears() {
+//   setTrackYearText("Loading...");
+
+//   const response = await fetch(
+//     "https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=short_term",
+//     {
+//       headers: {
+//         Authorization: "Bearer " + accessToken,
+//       },
+//     },
+//   );
+
+//   const data = await response.json();
+
+//   let trackText = "";
+//   let cleanTracks = [];
+
+//   for (let i = 0; i < data.items.length; i++) {
+//     let trackName = data.items[i].name;
+//     let artistName = data.items[i].artists[0].name;
+//     let albumDate = data.items[i].album.release_date;
+//     let year = albumDate.substring(0, 4);
+
+//     const tagResponse = await fetch(
+//       "http://127.0.0.1:8000/lastfm/artist-tags?artist=" +
+//         encodeURIComponent(artistName),
+//     );
+
+//     const tagData = await tagResponse.json();
+
+//     let tags = [];
+
+//     if (tagData.tags !== undefined) {
+//       tags = tagData.tags;
+//     }
+
+//     let genreText = "";
+
+//     if (tags.length === 0) {
+//       genreText = "Unknown genre";
+//     } else {
+//       for (let j = 0; j < tags.length; j++) {
+//         genreText = genreText + tags[j];
+
+//         if (j < tags.length - 1) {
+//           genreText = genreText + ", ";
+//         }
+//       }
+//     }
+
+//     let cleanTrack = {
+//       track_name: trackName,
+//       artist_name: artistName,
+//       release_year: Number(year),
+//       tags: tags,
+//     };
+
+//     cleanTracks.push(cleanTrack);
+
+//     trackText =
+//       trackText +
+//       trackName +
+//       " - " +
+//       artistName +
+//       " - " +
+//       year +
+//       " - " +
+//       genreText +
+//       "\n";
+
+//     await fetch("http://127.0.0.1:8000/tracks/store", {
+//       method: "POST",
+//       headers: {
+//         "Content-Type": "application/json",
+//       },
+//       body: JSON.stringify(cleanTracks),
+//     });
+
+//     setTrackYearText(trackText);
+//     getStoredTracks();
+//   }
+// }
+// const [artistText, setArtistText] = useState("");
+// const [trackYearText, setTrackYearText] = useState("");
+// const [genreCountText, setGenreCountText] = useState("");
+// const [genreChartData, setGenreChartData] = useState([]);
