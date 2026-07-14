@@ -1,4 +1,5 @@
-from pydantic import BaseModel
+from datetime import datetime
+from pydantic import BaseModel, field_validator
 
 
 class ArtistTags(BaseModel):
@@ -11,6 +12,39 @@ class CleanTrack(BaseModel):
     artist_name: str
     release_year: int
     tags: list[str]
+
+    @field_validator("track_name", "artist_name")
+    @classmethod
+    def strip_and_require_text(cls, value: str) -> str:
+        cleaned = value.strip()
+
+        if not cleaned:
+            raise ValueError("must not be empty")
+
+        return cleaned
+
+    @field_validator("release_year")
+    @classmethod
+    def year_must_be_realistic(cls, value: int) -> int:
+        current_year = datetime.now().year
+
+        if value < 1900 or value > current_year + 1:
+            raise ValueError(f"release_year {value} is out of range")
+
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def clean_tags(cls, value: list[str]) -> list[str]:
+        cleaned_tags = []
+
+        for tag in value:
+            cleaned_tag = tag.strip().lower()
+
+            if cleaned_tag and cleaned_tag not in cleaned_tags:
+                cleaned_tags.append(cleaned_tag)
+
+        return cleaned_tags[:5]
 
 
 class GenreYearCount(BaseModel):

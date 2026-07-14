@@ -84,14 +84,20 @@ def import_tracks(request: ImportTracksRequest):
     spotify_response = requests.get(spotify_url, headers=spotify_headers)
     spotify_data = spotify_response.json()
 
+    if not spotify_response.ok:
+        raise HTTPException(status_code=400, detail=spotify_data)
+
+    if "items" not in spotify_data:
+        raise HTTPException(status_code=400, detail=spotify_data)
+
     clean_tracks = []
 
-    for i in range(len(spotify_data["items"])):
-        item = spotify_data["items"][i]
+    for track_index in range(len(spotify_data["items"])):
+        spotify_track = spotify_data["items"][track_index]
 
-        track_name = item["name"]
-        artist_name = item["artists"][0]["name"]
-        release_date = item["album"]["release_date"]
+        track_name = spotify_track["name"]
+        artist_name = spotify_track["artists"][0]["name"]
+        release_date = spotify_track["album"]["release_date"]
         release_year = int(release_date[0:4])
 
         lastfm_url = "https://ws.audioscrobbler.com/2.0/"
@@ -99,7 +105,7 @@ def import_tracks(request: ImportTracksRequest):
         lastfm_params = {
             "method": "artist.gettoptags",
             "artist": artist_name,
-            "api_key": os.getenv("LASTFM_API_KEY"),
+            "api_key": lfmApi,
             "format": "json"
         }
 
@@ -112,9 +118,9 @@ def import_tracks(request: ImportTracksRequest):
             if "tag" in lastfm_data["toptags"]:
                 tag_list = lastfm_data["toptags"]["tag"]
 
-                for j in range(len(tag_list)):
-                    if j < 5:
-                        tags.append(tag_list[j]["name"])
+                for tag_index in range(len(tag_list)):
+                    if tag_index < 5:
+                        tags.append(tag_list[tag_index]["name"])
 
         clean_track = CleanTrack(
             track_name=track_name,
