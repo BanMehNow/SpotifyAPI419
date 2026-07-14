@@ -18,6 +18,9 @@ function App() {
   const [storedTrackText, setStoredTrackText] = useState("");
   const [importText, setImportText] = useState("");
   const [yearPieData, setYearPieData] = useState([]);
+  const [barChoice, setBarChoice] = useState("genres");
+  const [barChartData, setBarChartData] = useState([]);
+  const [barChartTitle, setBarChartTitle] = useState("");
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -117,6 +120,43 @@ function App() {
 
   let pageContent;
 
+  async function getBarChart() {
+    const response = await fetch("http://127.0.0.1:8000/tracks");
+
+    const tracks = await response.json();
+
+    let counts = {};
+
+    for (let i = 0; i < tracks.length; i++) {
+      let itemName = "";
+
+      if (barChoice === "artists") {
+        itemName = tracks[i].artist_name;
+      }
+
+      if (barChoice === "years") {
+        itemName = tracks[i].release_year;
+      }
+
+      if (counts[itemName] === undefined) {
+        counts[itemName] = 1;
+      } else {
+        counts[itemName] = counts[itemName] + 1;
+      }
+    }
+
+    let chartData = [];
+
+    for (let item in counts) {
+      chartData.push({
+        name: item,
+        count: counts[item],
+      });
+    }
+
+    setBarChartData(chartData);
+  }
+
   if (accessToken === "") {
     pageContent = (
       <button onClick={loginWithSpotify}>Login with Spotify</button>
@@ -156,6 +196,38 @@ function App() {
             </div>
           )}
         </div>
+        <div>
+          <h2>Choice Bar Chart</h2>
+
+          <select
+            value={barChoice}
+            onChange={(event) => setBarChoice(event.target.value)}
+          >
+            <option value="artists">Artists</option>
+            <option value="years">Release Years</option>
+          </select>
+
+          <button onClick={getBarChart}>Show Bar Chart</button>
+
+          {barChartData.length > 0 && (
+            <div>
+              <h2>{barChartTitle}</h2>
+
+              <BarChart
+                width={800}
+                height={400}
+                data={barChartData}
+                layout="vertical"
+              >
+                <XAxis type="number" />
+                <YAxis dataKey="name" type="category" width={160} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="count" fill="#8884d8" />
+              </BarChart>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -172,26 +244,6 @@ function App() {
 export default App;
 
 // Old code that is no longer needed:
-
-{
-  /* <h2>Genre Count Chart</h2>
-
-          <BarChart width={800} height={400} data={genreChartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="genre" />
-            <YAxis />
-            <Tooltip />
-            <Legend />
-            <Bar dataKey="count" fill="#8884d8" />
-          </BarChart> */
-}
-
-{
-  /* <button onClick={getGenreCounts}>Show Genre Counts</button> */
-}
-{
-  /* {genreChartData.length > 0 && ( */
-}
 {
   /* <button onClick={getShortTermArtists}>Get Short Term Artists</button>
 
