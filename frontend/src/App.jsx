@@ -20,10 +20,12 @@ function App() {
   const [storedTrackText, setStoredTrackText] = useState("");
   const [importText, setImportText] = useState("");
   const [yearPieData, setYearPieData] = useState([]);
+  const [selectedYear, setSelectedYear] = useState(null);
   const [barChoice, setBarChoice] = useState("genres");
   const [barChartData, setBarChartData] = useState([]);
   const [barChartTitle, setBarChartTitle] = useState("");
-  const [selectedListeningRange, setSelectedListeningRange] = useState("last_7_days");
+  const [selectedListeningRange, setSelectedListeningRange] =
+    useState("last_7_days");
   const [lastSevenDaysData, setLastSevenDaysData] = useState([]);
   const [previousSevenDaysData, setPreviousSevenDaysData] = useState([]);
   const [listeningLineChartData, setListeningLineChartData] = useState([]);
@@ -229,6 +231,7 @@ function App() {
                   cy="55%"
                   outerRadius={150}
                   label
+                  onClick={(data) => setSelectedYear(data.year)}
                 />
 
                 <Tooltip />
@@ -239,6 +242,7 @@ function App() {
           )}
         </div>
         <div>
+          <p>Selected year: {selectedYear}</p>
           <h2>Choice Bar Chart</h2>
 
           <select
