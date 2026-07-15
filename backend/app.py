@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from models import  CleanTrack,  ImportTracksRequest
 from database import create_database, insert_clean_tracks, get_clean_tracks
@@ -25,6 +26,7 @@ spotifyClientId = os.getenv("SPOTIFY_CLIENT_ID")
 spotifyRedirectUri = os.getenv("SPOTIFY_REDIRECT_URI")
 frontendUri = os.getenv("FRONTEND_URI", "http://localhost:5173")
 lfmApi = os.getenv("LASTFM_API_KEY")
+lfmUsername = os.getenv("LASTFM_USERNAME")
 
 @app.get("/")
 def checkBackendStatus():
@@ -143,6 +145,110 @@ def import_tracks(request: ImportTracksRequest):
 def get_tracks():
     tracks = get_clean_tracks()
     return tracks
+
+@app.get("/listening-days")
+def get_listening_days():
+    if lfmUsername is None:
+         raise HTTPException(status_code=400, detail="Last.fm username missing")
+
+    today = datetime.now(timezone.utc).date()
+
+    last_seven_days_start = today - timedelta(days=6)
+    last_seven_days_end = today + timedelta(days=1)
+
+    previous_seven_days_start = today - timedelta(days=13)
+    previous_seven_days_end = today - timedelta(days=6)
+
+    last_seven_days = getListeningDaysForRange(
+        last_seven_days_start,
+        last_seven_days_end
+    )
+
+    previous_seven_days = getListeningDaysForRange(
+        previous_seven_days_start,
+        previous_seven_days_end
+    )
+
+    return {
+        "last_7_days": last_seven_days,
+        "previous_7_days": previous_seven_days
+    }
+
+
+def getListeningDaysForRange(start_date, end_date):
+    start_datetime = datetime.combine(
+        start_date,
+        datetime.min.time(),
+        tzinfo=timezone.utc
+    )
+
+    end_datetime = datetime.combine(
+        end_date,
+        datetime.min.time(),
+        tzinfo=timezone.utc
+    )
+
+    start_timestamp = int(start_datetime.timestamp())
+    end_timestamp = int(end_datetime.timestamp())
+
+    lastfm_response = requests.get(
+        "https://ws.audioscrobbler.com/2.0/",
+        params={
+            "method": "user.getrecenttracks",
+            "user": lfmUsername,
+            "api_key": lfmApi,
+            "format": "json",
+            "from": start_timestamp,
+            "to": end_timestamp,
+            "limit": 200
+        }
+    )
+
+    lastfm_data = lastfm_response.json()
+
+    if not lastfm_response.ok:
+        raise HTTPException(status_code=400, detail=lastfm_data)
+
+    if "recenttracks" not in lastfm_data:
+        raise HTTPException(status_code=400, detail=lastfm_data)
+
+    day_counts = {}
+
+    current_date = start_date
+
+    while current_date < end_date:
+        day_counts[str(current_date)] = 0
+        current_date = current_date + timedelta(days=1)
+
+    recent_tracks = lastfm_data["recenttracks"]["track"]
+
+    if isinstance(recent_tracks, dict):
+        recent_tracks = [recent_tracks]
+
+    for track_index in range(len(recent_tracks)):
+        recent_track = recent_tracks[track_index]
+
+        if "date" in recent_track:
+            if "uts" in recent_track["date"]:
+                played_timestamp = int(recent_track["date"]["uts"])
+                played_datetime = datetime.fromtimestamp(
+                    played_timestamp,
+                    timezone.utc
+                )
+                played_date = str(played_datetime.date())
+
+                if played_date in day_counts:
+                    day_counts[played_date] = day_counts[played_date] + 1
+
+    listening_days = []
+
+    for day in day_counts:
+        listening_days.append({
+            "date": day,
+            "plays": day_counts[day]
+        })
+
+    return listening_days
 
 # @app.get("/lastfm/artist-tags", response_model=ArtistTags)
 # def get_lastfm_artist_tags(artist: str):
