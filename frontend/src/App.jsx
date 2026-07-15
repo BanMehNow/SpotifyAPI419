@@ -137,20 +137,30 @@ function App() {
     let counts = {};
 
     for (let i = 0; i < tracks.length; i++) {
-      let itemName = "";
+      if (String(tracks[i].release_year) !== String(selectedYear)) {
+        continue;
+      }
 
       if (barChoice === "artists") {
-        itemName = tracks[i].artist_name;
+        let itemName = tracks[i].artist_name;
+
+        if (counts[itemName] === undefined) {
+          counts[itemName] = 1;
+        } else {
+          counts[itemName] = counts[itemName] + 1;
+        }
       }
 
-      if (barChoice === "years") {
-        itemName = tracks[i].release_year;
-      }
+      if (barChoice === "genres") {
+        for (let j = 0; j < tracks[i].tags.length; j++) {
+          let tag = tracks[i].tags[j];
 
-      if (counts[itemName] === undefined) {
-        counts[itemName] = 1;
-      } else {
-        counts[itemName] = counts[itemName] + 1;
+          if (counts[tag] === undefined) {
+            counts[tag] = 1;
+          } else {
+            counts[tag] = counts[tag] + 1;
+          }
+        }
       }
     }
 
@@ -250,7 +260,7 @@ function App() {
             onChange={(event) => setBarChoice(event.target.value)}
           >
             <option value="artists">Artists</option>
-            <option value="years">Release Years</option>
+            <option value="genres">Genres</option>
           </select>
 
           <button onClick={getBarChart}>Show Bar Chart</button>
