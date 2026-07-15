@@ -9,7 +9,6 @@ import {
   Legend,
   PieChart,
   Pie,
-  Cell,
   LineChart,
   Line,
 } from "recharts";
@@ -23,7 +22,6 @@ function App() {
   const [selectedYear, setSelectedYear] = useState(null);
   const [barChoice, setBarChoice] = useState("genres");
   const [barChartData, setBarChartData] = useState([]);
-  const [barChartTitle, setBarChartTitle] = useState("");
   const [selectedListeningRange, setSelectedListeningRange] =
     useState("last_7_days");
   const [lastSevenDaysData, setLastSevenDaysData] = useState([]);
@@ -137,28 +135,28 @@ function App() {
     let counts = {};
 
     for (let i = 0; i < tracks.length; i++) {
-      if (String(tracks[i].release_year) !== String(selectedYear)) {
-        continue;
-      }
+      // selectedYear comes from the pie chart's aggregation keys (a string),
+      // but release_year from the API is a number - coerce both before comparing
+      if (String(tracks[i].release_year) === String(selectedYear)) {
+        if (barChoice === "artists") {
+          let itemName = tracks[i].artist_name;
 
-      if (barChoice === "artists") {
-        let itemName = tracks[i].artist_name;
-
-        if (counts[itemName] === undefined) {
-          counts[itemName] = 1;
-        } else {
-          counts[itemName] = counts[itemName] + 1;
-        }
-      }
-
-      if (barChoice === "genres") {
-        for (let j = 0; j < tracks[i].tags.length; j++) {
-          let tag = tracks[i].tags[j];
-
-          if (counts[tag] === undefined) {
-            counts[tag] = 1;
+          if (counts[itemName] === undefined) {
+            counts[itemName] = 1;
           } else {
-            counts[tag] = counts[tag] + 1;
+            counts[itemName] = counts[itemName] + 1;
+          }
+        }
+
+        if (barChoice === "genres") {
+          for (let j = 0; j < tracks[i].tags.length; j++) {
+            let tag = tracks[i].tags[j];
+
+            if (counts[tag] === undefined) {
+              counts[tag] = 1;
+            } else {
+              counts[tag] = counts[tag] + 1;
+            }
           }
         }
       }
@@ -241,6 +239,7 @@ function App() {
                   cy="55%"
                   outerRadius={150}
                   label
+                  // Drives the linked bar chart below by year
                   onClick={(data) => setSelectedYear(data.year)}
                 />
 
@@ -267,8 +266,6 @@ function App() {
 
           {barChartData.length > 0 && (
             <div>
-              <h2>{barChartTitle}</h2>
-
               <BarChart
                 width={800}
                 height={400}
@@ -326,154 +323,3 @@ function App() {
 }
 
 export default App;
-
-// Old code that is no longer needed:
-{
-  /* <button onClick={getShortTermArtists}>Get Short Term Artists</button>
-
-        <pre>{artistText}</pre>
-
-        <button onClick={getTopTracksWithYears}>
-          Get Top Tracks With Years + Genres
-        </button> */
-}
-{
-  /* <pre>{trackYearText}</pre> */
-}
-// async function getGenreCounts() {
-//   const response = await fetch("http://127.0.0.1:8000/charts/genre-counts");
-
-//   const data = await response.json();
-
-//   let outputText = "";
-//   let chartData = [];
-
-//   for (let i = 0; i < data.length; i++) {
-//     outputText = outputText + data[i].genre + ": " + data[i].count + "\n";
-
-//     chartData.push({
-//       genre: data[i].genre,
-//       count: data[i].count,
-//     });
-//   }
-
-//   setGenreCountText(outputText);
-//   setGenreChartData(chartData);
-// }
-
-// async function getShortTermArtists() {
-//   setArtistText("Loading artists...");
-
-//   const response = await fetch(
-//     "https://api.spotify.com/v1/me/top/artists?limit=50&time_range=short_term",
-//     {
-//       headers: {
-//         Authorization: "Bearer " + accessToken,
-//       },
-//     },
-//   );
-
-//   const data = await response.json();
-
-//   if (data.items === undefined) {
-//     setArtistText(
-//       "Could not get artists.\n\n" + JSON.stringify(data, null, 2),
-//     );
-//     return;
-//   }
-
-//   let artistNames = "";
-
-//   for (let i = 0; i < data.items.length; i++) {
-//     artistNames = artistNames + data.items[i].name + "\n";
-//   }
-
-//   setArtistText(artistNames);
-// }
-
-// async function getTopTracksWithYears() {
-//   setTrackYearText("Loading...");
-
-//   const response = await fetch(
-//     "https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=short_term",
-//     {
-//       headers: {
-//         Authorization: "Bearer " + accessToken,
-//       },
-//     },
-//   );
-
-//   const data = await response.json();
-
-//   let trackText = "";
-//   let cleanTracks = [];
-
-//   for (let i = 0; i < data.items.length; i++) {
-//     let trackName = data.items[i].name;
-//     let artistName = data.items[i].artists[0].name;
-//     let albumDate = data.items[i].album.release_date;
-//     let year = albumDate.substring(0, 4);
-
-//     const tagResponse = await fetch(
-//       "http://127.0.0.1:8000/lastfm/artist-tags?artist=" +
-//         encodeURIComponent(artistName),
-//     );
-
-//     const tagData = await tagResponse.json();
-
-//     let tags = [];
-
-//     if (tagData.tags !== undefined) {
-//       tags = tagData.tags;
-//     }
-
-//     let genreText = "";
-
-//     if (tags.length === 0) {
-//       genreText = "Unknown genre";
-//     } else {
-//       for (let j = 0; j < tags.length; j++) {
-//         genreText = genreText + tags[j];
-
-//         if (j < tags.length - 1) {
-//           genreText = genreText + ", ";
-//         }
-//       }
-//     }
-
-//     let cleanTrack = {
-//       track_name: trackName,
-//       artist_name: artistName,
-//       release_year: Number(year),
-//       tags: tags,
-//     };
-
-//     cleanTracks.push(cleanTrack);
-
-//     trackText =
-//       trackText +
-//       trackName +
-//       " - " +
-//       artistName +
-//       " - " +
-//       year +
-//       " - " +
-//       genreText +
-//       "\n";
-
-//     await fetch("http://127.0.0.1:8000/tracks/store", {
-//       method: "POST",
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify(cleanTracks),
-//     });
-
-//     setTrackYearText(trackText);
-//     getStoredTracks();
-//   }
-// }
-// const [artistText, setArtistText] = useState("");
-// const [trackYearText, setTrackYearText] = useState("");
-// const [genreCountText, setGenreCountText] = useState("");
-// const [genreChartData, setGenreChartData] = useState([]);
