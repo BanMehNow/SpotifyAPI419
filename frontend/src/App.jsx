@@ -10,6 +10,8 @@ import {
   PieChart,
   Pie,
   Cell,
+  LineChart,
+  Line,
 } from "recharts";
 import "./App.css";
 
@@ -21,6 +23,11 @@ function App() {
   const [barChoice, setBarChoice] = useState("genres");
   const [barChartData, setBarChartData] = useState([]);
   const [barChartTitle, setBarChartTitle] = useState("");
+  const [selectedListeningRange, setSelectedListeningRange] = useState("last_7_days");
+  const [lastSevenDaysData, setLastSevenDaysData] = useState([]);
+  const [previousSevenDaysData, setPreviousSevenDaysData] = useState([]);
+  const [listeningLineChartData, setListeningLineChartData] = useState([]);
+  const [listeningLineChartTitle, setListeningLineChartTitle] = useState("");
 
   useEffect(() => {
     const urlHash = window.location.hash;
@@ -157,6 +164,41 @@ function App() {
     setBarChartData(chartData);
   }
 
+  async function getListeningDays() {
+    const response = await fetch("http://127.0.0.1:8000/listening-days");
+
+    const listeningData = await response.json();
+
+    setLastSevenDaysData(listeningData.last_7_days);
+    setPreviousSevenDaysData(listeningData.previous_7_days);
+
+    if (selectedListeningRange === "last_7_days") {
+      setListeningLineChartData(listeningData.last_7_days);
+      setListeningLineChartTitle("Listening Activity - Last 7 Days");
+    }
+
+    if (selectedListeningRange === "previous_7_days") {
+      setListeningLineChartData(listeningData.previous_7_days);
+      setListeningLineChartTitle("Listening Activity - Previous 7 Days");
+    }
+  }
+
+  function changeListeningRange(event) {
+    let selectedRange = event.target.value;
+
+    setSelectedListeningRange(selectedRange);
+
+    if (selectedRange === "last_7_days") {
+      setListeningLineChartData(lastSevenDaysData);
+      setListeningLineChartTitle("Listening Activity - Last 7 Days");
+    }
+
+    if (selectedRange === "previous_7_days") {
+      setListeningLineChartData(previousSevenDaysData);
+      setListeningLineChartTitle("Listening Activity - Previous 7 Days");
+    }
+  }
+
   if (accessToken === "") {
     pageContent = (
       <button onClick={loginWithSpotify}>Login with Spotify</button>
@@ -225,6 +267,34 @@ function App() {
                 <Legend />
                 <Bar dataKey="count" fill="#8884d8" />
               </BarChart>
+            </div>
+          )}
+        </div>
+        <div>
+          <h2>Listening Activity Line Chart</h2>
+
+          <select
+            value={selectedListeningRange}
+            onChange={changeListeningRange}
+          >
+            <option value="last_7_days">Last 7 Days</option>
+            <option value="previous_7_days">Previous 7 Days</option>
+          </select>
+
+          <button onClick={getListeningDays}>Load Listening Days</button>
+
+          {listeningLineChartData.length > 0 && (
+            <div>
+              <h2>{listeningLineChartTitle}</h2>
+
+              <LineChart width={800} height={400} data={listeningLineChartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="plays" stroke="#8884d8" />
+              </LineChart>
             </div>
           )}
         </div>
