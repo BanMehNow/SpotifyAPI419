@@ -39,8 +39,6 @@ def insert_clean_tracks(tracks):
     for i in range(len(tracks)):
         track = tracks[i]
 
-        # UNIQUE constraints + INSERT OR IGNORE make re-imports idempotent,
-        # so refreshing doesn't duplicate tracks already in the database
         cursor.execute("""
             INSERT OR IGNORE INTO tracks (track_name, artist_name, release_year)
             VALUES (?, ?, ?)

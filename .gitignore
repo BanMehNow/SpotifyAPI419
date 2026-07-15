@@ -15,3 +15,5 @@ __pycache__/
 
 music_data.db
 backend/music_data.db
+*.db-shm
+*.db-wal

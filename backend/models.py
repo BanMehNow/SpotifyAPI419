@@ -13,7 +13,6 @@ class CleanTrack(BaseModel):
     release_year: int
     tags: list[str]
 
-    # Spotify/Last.fm can return blank or whitespace-only names for malformed entries
     @field_validator("track_name", "artist_name")
     @classmethod
     def strip_and_require_text(cls, value: str) -> str:
@@ -24,7 +23,6 @@ class CleanTrack(BaseModel):
 
         return cleaned
 
-    # Catches corrupted or missing release date metadata from Spotify
     @field_validator("release_year")
     @classmethod
     def year_must_be_realistic(cls, value: int) -> int:
@@ -35,7 +33,6 @@ class CleanTrack(BaseModel):
 
         return value
 
-    # Last.fm tags are user-submitted - inconsistent casing and duplicates are common
     @field_validator("tags")
     @classmethod
     def clean_tags(cls, value: list[str]) -> list[str]:

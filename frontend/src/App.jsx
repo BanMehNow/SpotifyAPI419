@@ -9,10 +9,21 @@ import {
   Legend,
   PieChart,
   Pie,
+  Cell,
   LineChart,
   Line,
 } from "recharts";
 import "./App.css";
+
+const categoryColours = [
+  "#E69F00",
+  "#56B4E9",
+  "#009E73",
+  "#F0E442",
+  "#0072B2",
+  "#D55E00",
+  "#CC79A7",
+];
 
 function App() {
   const [accessToken, setAccessToken] = useState("");
@@ -135,8 +146,6 @@ function App() {
     let counts = {};
 
     for (let i = 0; i < tracks.length; i++) {
-      // selectedYear comes from the pie chart's aggregation keys (a string),
-      // but release_year from the API is a number - coerce both before comparing
       if (String(tracks[i].release_year) === String(selectedYear)) {
         if (barChoice === "artists") {
           let itemName = tracks[i].artist_name;
@@ -209,6 +218,28 @@ function App() {
     }
   }
 
+  let yearPieCells = [];
+
+  for (let i = 0; i < yearPieData.length; i++) {
+    yearPieCells.push(
+      <Cell
+        key={"year-cell" + i}
+        fill={categoryColours[i % categoryColours.length]}
+      />
+    );
+  }
+
+  let barChartCells = [];
+
+  for (let i = 0; i < barChartData.length; i++) {
+    barChartCells.push(
+      <Cell
+        key={"bar-cell" + i}
+        fill={categoryColours[i % categoryColours.length]}
+      />
+    );
+  }
+
   if (accessToken === "") {
     pageContent = (
       <button onClick={loginWithSpotify}>Login with Spotify</button>
@@ -239,9 +270,10 @@ function App() {
                   cy="55%"
                   outerRadius={150}
                   label
-                  // Drives the linked bar chart below by year
                   onClick={(data) => setSelectedYear(data.year)}
-                />
+                >
+                  {yearPieCells}
+                </Pie>
 
                 <Tooltip />
 
@@ -276,7 +308,9 @@ function App() {
                 <YAxis dataKey="name" type="category" width={160} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="count" fill="#8884d8" />
+                <Bar dataKey="count">
+                  {barChartCells}
+                </Bar>
               </BarChart>
             </div>
           )}
@@ -304,7 +338,7 @@ function App() {
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="plays" stroke="#8884d8" />
+                <Line type="monotone" dataKey="plays" stroke="#0072B2" />
               </LineChart>
             </div>
           )}
